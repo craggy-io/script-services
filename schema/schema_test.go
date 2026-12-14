@@ -233,3 +233,26 @@ func TestOfReturnsACopy(t *testing.T) {
 		t.Fatalf("second Of = %s", got)
 	}
 }
+
+func TestStringArtifactFormat(t *testing.T) {
+	g := eval(t, `
+in_ = {
+	"apk": schema.string(required = True, artifact = True, description = "input APK"),
+	"extras": schema.list(items = schema.string(artifact = True)),
+	"plain": schema.string(artifact = False),
+}
+`)
+	s := of(t, g["in_"])
+	if s.Properties["apk"].Format != schema.ArtifactIDFormat {
+		t.Fatalf("apk format = %q, want %q", s.Properties["apk"].Format, schema.ArtifactIDFormat)
+	}
+	if s.Properties["extras"].Items == nil || s.Properties["extras"].Items.Format != schema.ArtifactIDFormat {
+		t.Fatalf("extras.items format = %+v, want %q", s.Properties["extras"].Items, schema.ArtifactIDFormat)
+	}
+	if s.Properties["plain"].Format != "" {
+		t.Fatalf("plain format = %q, want empty", s.Properties["plain"].Format)
+	}
+	if err := validate(t, s, `{"apk":"sha256:abc","extras":["sha256:def"]}`); err != nil {
+		t.Fatalf("validate artifact schema: %v", err)
+	}
+}

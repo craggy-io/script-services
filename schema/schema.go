@@ -3,7 +3,7 @@
 //
 // The Starlark `schema` module (see Module):
 //
-//	schema.string(description = "", required = False)
+//	schema.string(description = "", required = False, artifact = False)
 //	schema.integer / schema.int, schema.number / schema.float,
 //	schema.boolean / schema.bool, schema.any
 //	schema.array(items = <schema>) / schema.list
@@ -80,6 +80,10 @@ func (s *Value) Truth() starlark.Bool { return starlark.True }
 // Hash fails: schema values are unhashable.
 func (s *Value) Hash() (uint32, error) { return 0, fmt.Errorf("unhashable: schema") }
 
+// ArtifactIDFormat is the JSON Schema format marker designating a string
+// property (or array item) that carries a Craggy artifact ID.
+const ArtifactIDFormat = "craggy-artifact-id"
+
 // Module returns the `schema` namespace for scripts.
 func Module(opts ...Option) starlark.Value {
 	c := newConfig(opts)
@@ -92,6 +96,18 @@ func Module(opts ...Option) starlark.Value {
 			}
 			return &Value{Schema: &jsonschema.Schema{Type: typ, Description: desc}, Required: required}, nil
 		}
+	}
+	stringFn := func(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+		var desc string
+		var required, artifact bool
+		if err := starlark.UnpackArgs(b.Name(), args, kwargs, "description?", &desc, "required?", &required, "artifact?", &artifact); err != nil {
+			return nil, err
+		}
+		s := &jsonschema.Schema{Type: "string", Description: desc}
+		if artifact {
+			s.Format = ArtifactIDFormat
+		}
+		return &Value{Schema: s, Required: required}, nil
 	}
 	arrayFn := func(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 		var items starlark.Value
@@ -135,7 +151,7 @@ func Module(opts ...Option) starlark.Value {
 		return &Value{Schema: s}, nil
 	}
 	members := starlark.StringDict{
-		"string":  starlark.NewBuiltin("schema.string", mk("string")),
+		"string":  starlark.NewBuiltin("schema.string", stringFn),
 		"integer": starlark.NewBuiltin("schema.integer", mk("integer")),
 		"int":     starlark.NewBuiltin("schema.int", mk("integer")),
 		"number":  starlark.NewBuiltin("schema.number", mk("number")),
